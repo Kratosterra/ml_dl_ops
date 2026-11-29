@@ -68,3 +68,9 @@ print(info["ContentLength"])
 ```
 
 В JupyterLab выберите **Kernel → Restart Kernel and Run All Cells**.
+
+## Сохранение и загрузка Pipeline
+
+[02_pipeline.ipynb](02_pipeline.ipynb) самостоятельно читает CSV из S3 и повторяет разбиение по объявлениям из первого ноутбука. Подготовка признаков и Ridge объединены в один `sklearn.pipeline.Pipeline`. После обучения ноутбук выводит MAE на тестовой выборке и сохраняет весь Pipeline в `model.pkl` в корне проекта.
+
+Откройте `02_pipeline.ipynb` в JupyterLab и выберите **Kernel → Restart Kernel and Run All Cells**.
