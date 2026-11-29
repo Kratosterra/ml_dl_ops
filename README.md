@@ -74,3 +74,19 @@ print(info["ContentLength"])
 [02_pipeline.ipynb](02_pipeline.ipynb) самостоятельно читает CSV из S3 и повторяет разбиение по объявлениям из первого ноутбука. Подготовка признаков и Ridge объединены в один `sklearn.pipeline.Pipeline`. После обучения ноутбук выводит MAE на тестовой выборке и сохраняет весь Pipeline в `model.pkl` в корне проекта.
 
 Откройте `02_pipeline.ipynb` в JupyterLab и выберите **Kernel → Restart Kernel and Run All Cells**.
+
+## Обучение в Docker
+
+Для этого запуска нужны Docker с Compose и заполненный `.env` в корне проекта. Из корня выполните:
+
+```sh
+docker compose up --build --exit-code-from train train
+```
+
+Сервис `train` запускает [train.py](train.py), читает CSV из S3 и обучает тот же Pipeline, что и второй ноутбук. В логах появятся размеры train и test, MAE и путь `/models/model.pkl`. При успешном обучении контейнер завершится с кодом 0. Артефакт сохранится в именованном томе `models`. Следующий успешный запуск обновит файл.
+
+Чтобы проверить сохранённую модель, откройте тот же том в новом контейнере и выведите имена входных признаков:
+
+```sh
+docker compose run --rm --no-deps train python -c "import pickle; from pathlib import Path; print(pickle.loads(Path('/models/model.pkl').read_bytes()).feature_names_in_)"
+```
