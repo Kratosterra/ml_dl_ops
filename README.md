@@ -1,2 +1,48 @@
-# ml_dl_ops
-MLOps Проект
+# ML DL Ops
+
+## Быстрый старт
+
+Понадобятся Python 3.11 и пара ключей для чтения данных из бакета. Команды выполняются из корня репозитория.
+
+**Windows · PowerShell**
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+**Linux / macOS**
+
+```sh
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+test -f .env || cp .env.example .env
+```
+
+Откройте `.env` и заполните `AWS_ACCESS_KEY_ID` (идентификатор ключа) и `AWS_SECRET_ACCESS_KEY` (секретный ключ). Файл остаётся локально. Остальные параметры уже заполнены в [.env.example](.env.example).
+
+| Параметр | Значение|
+|---|---|
+| `S3_ENDPOINT_URL` | `https://storage.yandexcloud.net` |
+| `AWS_DEFAULT_REGION` | `ru-central1` |
+| `S3_BUCKET` | `mlops26-course-bucket` |
+| `S3_KEY` | `prepared/listings.csv` |
+
+### Проверка доступа к данным
+
+Запустите Python из созданного окружения командой `.\.venv\Scripts\python.exe` в PowerShell или `.venv/bin/python` в Linux / macOS. Вставьте следующий фрагмент.
+
+```python
+import os
+
+import boto3
+from dotenv import load_dotenv
+
+load_dotenv(".env")
+s3 = boto3.client("s3", endpoint_url=os.environ["S3_ENDPOINT_URL"])
+info = s3.head_object(Bucket=os.environ["S3_BUCKET"], Key=os.environ["S3_KEY"])
+print(info["ContentLength"])
+```
+
+Для выданной выгрузки ожидается положительный размер. При ошибке доступа проверьте пару ключей и право чтения объекта.
