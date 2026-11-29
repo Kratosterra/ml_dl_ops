@@ -1,26 +1,76 @@
 # ML DL Ops
 
-## Быстрый старт
+Проект на данных Inside Airbnb. Сервис `train` читает объявления из S3 и обучает модель Ridge. После успешного обучения FastAPI загружает готовый Pipeline из общего тома и принимает запросы на `POST /predict`.
 
-Понадобятся Python 3.11 и пара ключей для чтения данных из бакета. Команды выполняются из корня репозитория.
+## Быстрый старт с Docker Compose
+
+Понадобятся Docker с Compose, свободный порт 8000 и ключи для вычитки данных.
 
 **Windows · PowerShell**
 
 ```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
 **Linux / macOS**
 
 ```sh
-python3.11 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
 test -f .env || cp .env.example .env
 ```
 
 Откройте `.env` и заполните `AWS_ACCESS_KEY_ID` (идентификатор ключа) и `AWS_SECRET_ACCESS_KEY` (секретный ключ). Файл остаётся локально. Остальные параметры уже заполнены в [.env.example](.env.example).
+
+```sh
+docker compose up --build
+```
+
+Дождитесь сообщения о завершении `train` с кодом 0 и строки `Application startup complete` от `api`. Отправьте запрос из второго терминала или откройте `http://localhost:8000/docs` для интерактивной проверки.
+
+### Пример прогноза
+
+Прогноз для отдельной комнаты в районе Haringey на двух гостей, с одной спальней и одной ванной:
+
+**Windows · PowerShell**
+
+```powershell
+$listing = @{ accommodates = 2; bedrooms = 1; bathrooms = 1; neighbourhood_cleansed = 'Haringey'; room_type = 'Private room' }
+Invoke-RestMethod -Method Post -Uri 'http://localhost:8000/predict' -ContentType 'application/json' -Body ($listing | ConvertTo-Json)
+```
+
+**Linux / macOS**
+
+```sh
+curl -sS http://localhost:8000/predict \
+  -H 'Content-Type: application/json' \
+  -d '{"accommodates":2,"bedrooms":1,"bathrooms":1,"neighbourhood_cleansed":"Haringey","room_type":"Private room"}'
+```
+
+Ответ на этот запрос будет таким:
+
+```json
+{"prediction": 69.03136507837505}
+```
+
+Поле `prediction` содержит оценку цены за ночь в единицах исходной выгрузки. Все пять полей запроса обязательны. Для неизвестного числа спален или ванных можно передать `null`.
+
+Остановить сервисы можно командой `docker compose down`. Именованный том `models` сохранится.
+
+### Где хранится обученная модель
+
+| Способ запуска | Где лежит `model.pkl` | Кто читает файл |
+|---|---|---|
+| Ноутбук `02_pipeline.ipynb` | В корне репозитория | Ноутбук загружает файл и проверяет совпадение прогнозов |
+| Docker Compose | В именованном томе `models`, внутри контейнеров по пути `/models/model.pkl` | После успешного завершения `train` сервис `api` открывает тот же том для чтения и загружает модель |
+
+Посмотреть размер и дату файла в томе после обучения можно из корня проекта:
+
+```sh
+docker compose run --rm --no-deps train ls -lh /models/model.pkl
+```
+
+## Данные и структура проекта
+
+Источник — подготовленный снимок объявлений Inside Airbnb. Обучение читает CSV напрямую по указанным параметрам.
 
 | Параметр | Значение|
 |---|---|
@@ -29,9 +79,41 @@ test -f .env || cp .env.example .env
 | `S3_BUCKET` | `mlops26-course-bucket` |
 | `S3_KEY` | `prepared/listings.csv` |
 
-### Проверка доступа к данным
+| Каталог | Содержимое |
+|---|---|
+| [notebooks/](notebooks/) | Обучение и проверка сохранённой модели |
+| [src/](src/) | Скрипт обучения и приложение FastAPI |
+| [docker/](docker/) | Dockerfile каждого сервиса |
+| [requirements/](requirements/) | Зависимости сервисов и ноутбуков. Версии библиотек модели общие |
 
-Запустите Python из созданного окружения командой `.\.venv\Scripts\python.exe` в PowerShell или `.venv/bin/python` в Linux / macOS. Вставьте следующий фрагмент.
+## Запуск ноутбуков
+
+[01_training.ipynb](notebooks/01_training.ipynb) сравнивает Ridge с прогнозом по медианной цене. В test попадают 20% уникальных объявлений по `listing_id`. [02_pipeline.ipynb](notebooks/02_pipeline.ipynb) объединяет предобработку и регрессию, сохраняет `model.pkl` в корне проекта и проверяет прогнозы после загрузки. Каждый ноутбук самостоятельно читает S3 и запускается из чистого ядра.
+
+Для локального запуска понадобится Python 3.11. После настройки `.env` выполните из корня проекта:
+
+**Windows · PowerShell**
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements/notebooks.txt
+.\.venv\Scripts\python.exe -m jupyterlab notebooks/01_training.ipynb
+```
+
+**Linux / macOS**
+
+```sh
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -r requirements/notebooks.txt
+.venv/bin/python -m jupyterlab notebooks/01_training.ipynb
+```
+
+В JupyterLab выберите **Kernel → Restart Kernel and Run All Cells**.
+
+<details>
+<summary>Проверить доступ к S3 отдельно от обучения</summary>
+
+Выполните из корня проекта в Python созданного окружения. Команда `head_object` запрашивает размер CSV в байтах.
 
 ```python
 import os
@@ -45,37 +127,9 @@ info = s3.head_object(Bucket=os.environ["S3_BUCKET"], Key=os.environ["S3_KEY"])
 print(info["ContentLength"])
 ```
 
-Для выданной выгрузки ожидается положительный размер. При ошибке доступа проверьте пару ключей и право чтения объекта.
+</details>
 
-## Обучение модели
-
-[01_training.ipynb](01_training.ipynb) прогнозирует цену за ночь (`price`) по пяти признакам Inside Airbnb: вместимости (`accommodates`), числу спален и ванных (`bedrooms`, `bathrooms`), району (`neighbourhood_cleansed`) и типу комнаты (`room_type`). Ноутбук сам читает CSV из S3 через `boto3` при каждом запуске.
-
-После настройки `.env` запустите из корня проекта:
-
-**Windows · PowerShell**
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m jupyterlab 01_training.ipynb
-```
-
-**Linux / macOS**
-
-```sh
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m jupyterlab 01_training.ipynb
-```
-
-В JupyterLab выберите **Kernel → Restart Kernel and Run All Cells**.
-
-## Сохранение и загрузка Pipeline
-
-[02_pipeline.ipynb](02_pipeline.ipynb) самостоятельно читает CSV из S3 и повторяет разбиение по объявлениям из первого ноутбука. Подготовка признаков и Ridge объединены в один `sklearn.pipeline.Pipeline`. После обучения ноутбук выводит MAE на тестовой выборке и сохраняет весь Pipeline в `model.pkl` в корне проекта.
-
-Откройте `02_pipeline.ipynb` в JupyterLab и выберите **Kernel → Restart Kernel and Run All Cells**.
-
-## Обучение в Docker
+## Отдельный запуск обучения в Docker
 
 Для этого запуска нужны Docker с Compose и заполненный `.env` в корне проекта. Из корня выполните:
 
@@ -83,7 +137,7 @@ print(info["ContentLength"])
 docker compose up --build --exit-code-from train train
 ```
 
-Сервис `train` запускает [train.py](train.py), читает CSV из S3 и обучает тот же Pipeline, что и второй ноутбук. В логах появятся размеры train и test, MAE и путь `/models/model.pkl`. При успешном обучении контейнер завершится с кодом 0. Артефакт сохранится в именованном томе `models`. Следующий успешный запуск обновит файл.
+Сервис `train` запускает [train.py](src/train.py), читает CSV из S3 и обучает тот же Pipeline, что и второй ноутбук. В логах появятся размеры train и test, MAE и путь `/models/model.pkl`. При успешном обучении контейнер завершится с кодом 0. Артефакт сохранится в именованном томе `models`. Следующий успешный запуск обновит файл.
 
 Чтобы проверить сохранённую модель, откройте тот же том в новом контейнере и выведите имена входных признаков:
 
