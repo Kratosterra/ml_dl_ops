@@ -1,4 +1,11 @@
 **
-!Dockerfile.train
-!requirements-train.txt
-!train.py
+!docker/
+!docker/Dockerfile.train
+!docker/Dockerfile.api
+!requirements/
+!requirements/model.txt
+!requirements/train.txt
+!requirements/api.txt
+!src/
+!src/train.py
+!src/api.py
