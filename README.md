@@ -46,3 +46,25 @@ print(info["ContentLength"])
 ```
 
 Для выданной выгрузки ожидается положительный размер. При ошибке доступа проверьте пару ключей и право чтения объекта.
+
+## Обучение модели
+
+[01_training.ipynb](01_training.ipynb) прогнозирует цену за ночь (`price`) по пяти признакам Inside Airbnb: вместимости (`accommodates`), числу спален и ванных (`bedrooms`, `bathrooms`), району (`neighbourhood_cleansed`) и типу комнаты (`room_type`). Ноутбук сам читает CSV из S3 через `boto3` при каждом запуске.
+
+После настройки `.env` запустите из корня проекта:
+
+**Windows · PowerShell**
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m jupyterlab 01_training.ipynb
+```
+
+**Linux / macOS**
+
+```sh
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m jupyterlab 01_training.ipynb
+```
+
+В JupyterLab выберите **Kernel → Restart Kernel and Run All Cells**.
