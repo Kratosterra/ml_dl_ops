@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local course materials, credentials, data and generated models
+/.docs/
+/.idea/
+.env.*
+!.env.example
+secretkeys.py
+/data/
+model.pkl
+*.tmp
