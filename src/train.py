@@ -7,7 +7,7 @@ from tempfile import NamedTemporaryFile
 import boto3
 import numpy as np
 import pandas as pd
-from sklearn.compose import ColumnTransformer
+from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error
@@ -28,6 +28,8 @@ def read_listings() -> pd.DataFrame:
 
 def split_by_snapshot(listings: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Вернуть train, validation и test по месяцу снимка Inside Airbnb London."""
+    # Сравниваем все исходные поля, включая дату, до преобразования цены и признаков.
+    listings = listings.drop_duplicates()
     price = pd.to_numeric(listings["price"], errors="coerce")
     valid = listings["listing_id"].notna() & np.isfinite(price) & price.gt(0)
     data = listings.loc[valid].copy()
@@ -41,6 +43,15 @@ def split_by_snapshot(listings: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFram
         return rows
 
     return snapshot("2026-03"), snapshot("2026-06"), snapshot("2026-09")
+
+
+def build_regressor() -> TransformedTargetRegressor:
+    """Обучать Ridge на логарифме цены и возвращать прогноз в GBP за ночь."""
+    return TransformedTargetRegressor(
+        regressor=Ridge(alpha=1.0, solver="lsqr"),
+        func=np.log,
+        inverse_func=np.exp,
+    )
 
 
 def build_pipeline() -> Pipeline:
@@ -60,7 +71,7 @@ def build_pipeline() -> Pipeline:
     ])
     return Pipeline([
         ("preprocessor", preprocessor),
-        ("regressor", Ridge(alpha=1.0, solver="lsqr")),
+        ("regressor", build_regressor()),
     ])
 
 
@@ -73,7 +84,7 @@ def train(listings: pd.DataFrame) -> Pipeline:
     for name, sample in [("validation", validation), ("test", test)]:
         predictions = pipeline.predict(sample[features])
         mae = mean_absolute_error(sample["price"], predictions)
-        print(f"MAE на {name}: {mae:.2f} ед. цены за ночь.")
+        print(f"MAE на {name}: {mae:.2f} GBP за ночь.")
     return pipeline
 
 

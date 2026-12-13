@@ -18,7 +18,7 @@ class Listing(BaseModel):
 
 
 class Prediction(BaseModel):
-    prediction: float
+    prediction: float = Field(gt=0, allow_inf_nan=False)
 
 
 @asynccontextmanager
