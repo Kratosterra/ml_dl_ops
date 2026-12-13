@@ -11,7 +11,6 @@ from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error
-from sklearn.model_selection import GroupShuffleSplit
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
@@ -25,6 +24,23 @@ def read_listings() -> pd.DataFrame:
     response = s3.get_object(Bucket=os.environ["S3_BUCKET"], Key=os.environ["S3_KEY"])
     with closing(response["Body"]) as body:
         return pd.read_csv(body, dtype={"listing_id": "string"})
+
+
+def split_by_snapshot(listings: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Вернуть train, validation и test по месяцу снимка Inside Airbnb London."""
+    price = pd.to_numeric(listings["price"], errors="coerce")
+    valid = listings["listing_id"].notna() & np.isfinite(price) & price.gt(0)
+    data = listings.loc[valid].copy()
+    data["price"] = price.loc[valid]
+    months = pd.to_datetime(data["snapshot_date"], errors="raise").dt.to_period("M")
+
+    def snapshot(month: str) -> pd.DataFrame:
+        rows = data.loc[months == month]
+        if rows.empty:
+            raise ValueError(f"Нет пригодных строк для снимка {month}")
+        return rows
+
+    return snapshot("2026-03"), snapshot("2026-06"), snapshot("2026-09")
 
 
 def build_pipeline() -> Pipeline:
@@ -49,20 +65,15 @@ def build_pipeline() -> Pipeline:
 
 
 def train(listings: pd.DataFrame) -> Pipeline:
-    price = pd.to_numeric(listings["price"], errors="coerce")
-    valid = listings["listing_id"].notna() & np.isfinite(price) & price.gt(0)
-    X = listings.loc[valid, NUMERIC_FEATURES + CATEGORY_FEATURES]
-    y = price.loc[valid]
-    listing_ids = listings.loc[valid, "listing_id"]
-
-    splitter = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
-    train_idx, test_idx = next(splitter.split(X, y, groups=listing_ids))
+    training, validation, test = split_by_snapshot(listings)
+    features = NUMERIC_FEATURES + CATEGORY_FEATURES
+    print(f"Train: {len(training):,} строк. Validation: {len(validation):,} строк. Test: {len(test):,} строк.")
     pipeline = build_pipeline()
-    pipeline.fit(X.iloc[train_idx], y.iloc[train_idx])
-    predictions = pipeline.predict(X.iloc[test_idx])
-    mae = mean_absolute_error(y.iloc[test_idx], predictions)
-    print(f"Train: {len(train_idx):,} строк. Test: {len(test_idx):,} строк.")
-    print(f"MAE на test: {mae:.2f} ед. цены за ночь.")
+    pipeline.fit(training[features], training["price"])
+    for name, sample in [("validation", validation), ("test", test)]:
+        predictions = pipeline.predict(sample[features])
+        mae = mean_absolute_error(sample["price"], predictions)
+        print(f"MAE на {name}: {mae:.2f} ед. цены за ночь.")
     return pipeline
 
 
