@@ -231,3 +231,7 @@ secretkeys.py
 /data/
 model.pkl
 *.tmp
+
+# Local MLflow tracking database and artifacts
+/.mlflow/
+mlruns/

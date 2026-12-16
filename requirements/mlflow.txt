@@ -1,0 +1,4 @@
+-r notebooks.txt
+mlflow==3.5.1
+# MLflow 3.5.1 imports FallbackAsyncAdaptedQueuePool from sqlalchemy.pool.
+SQLAlchemy>=2.0,<2.1
