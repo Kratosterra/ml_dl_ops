@@ -7,6 +7,9 @@ from fastapi import FastAPI, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 
+MODEL_PATH = Path("/models/model.pkl")
+
+
 class Listing(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
@@ -23,7 +26,7 @@ class Prediction(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    with Path("/models/model.pkl").open("rb") as file:
+    with MODEL_PATH.open("rb") as file:
         app.state.pipeline = pickle.load(file)
     yield
 

@@ -93,8 +93,35 @@ docker compose run --rm --no-deps train ls -lh /models/model.pkl
 |---|---|
 | [notebooks/](notebooks/) | Обучение и проверка сохранённой модели |
 | [src/](src/) | Скрипт обучения и приложение FastAPI |
+| [tests/](tests/) | Тесты подготовки данных, Pipeline, сохранения модели и API |
 | [docker/](docker/) | Dockerfile каждого сервиса |
 | [requirements/](requirements/) | Зависимости сервисов и ноутбуков. Версии библиотек модели общие |
+
+## ДЗ2 · Запуск тестов
+
+Понадобится Python 3.11. Из корня проекта выполните команды для своей системы. Если окружение `.venv` уже есть, используйте его.
+
+**Windows · PowerShell**
+
+```powershell
+if (!(Test-Path .venv)) { py -3.11 -m venv .venv }
+.\.venv\Scripts\python.exe -m pip install -r requirements/tests.txt
+.\.venv\Scripts\python.exe -m pytest
+```
+
+**Linux / macOS**
+
+```sh
+test -d .venv || python3.11 -m venv .venv
+.venv/bin/python -m pip install -r requirements/tests.txt
+.venv/bin/python -m pytest
+```
+
+В активированном окружении для повторного запуска достаточно команды `pytest`. Тесты работают без `.env`, доступа к S3, Docker, MLflow и заранее обученной модели.
+
+- [test_train.py](tests/test_train.py) подменяет клиент S3 и читает CSV из памяти. Проверяет очистку строк, разбиение по месяцам и обучение только на мартовских данных.
+- [test_pipeline.py](tests/test_pipeline.py) проверяет обработку пропусков и новых категорий, число и положительность прогнозов, а также их совпадение после загрузки Pipeline из файла.
+- [test_api.py](tests/test_api.py) запускает FastAPI через `TestClient` с временным `model.pkl`. Сравнивает ответ `POST /predict` с прогнозом Pipeline и проверяет ошибку 422 для некорректных запросов.
 
 ## Запуск ноутбуков
 
