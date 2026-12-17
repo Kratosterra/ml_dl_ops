@@ -27,8 +27,6 @@ def read_listings() -> pd.DataFrame:
 
 
 def split_by_snapshot(listings: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Вернуть train, validation и test по месяцу снимка Inside Airbnb London."""
-    # Сравниваем все исходные поля, включая дату, до преобразования цены и признаков.
     listings = listings.drop_duplicates()
     price = pd.to_numeric(listings["price"], errors="coerce")
     valid = listings["listing_id"].notna() & np.isfinite(price) & price.gt(0)
@@ -46,7 +44,6 @@ def split_by_snapshot(listings: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFram
 
 
 def build_regressor() -> TransformedTargetRegressor:
-    """Обучать Ridge на логарифме цены и возвращать прогноз в GBP за ночь."""
     return TransformedTargetRegressor(
         regressor=Ridge(alpha=1.0, solver="lsqr"),
         func=np.log,
