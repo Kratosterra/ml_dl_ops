@@ -29,6 +29,15 @@ jupyter lab notebooks/03_mlflow.ipynb
 
 В Jupyter выберите **Run → Run All Cells**. В конце появится сравнение четырёх моделей.
 
+### Допзадание (Bootstrap)
+
+[Ridge и Random Forest](notebooks/04_bootstrap.ipynb) на тех же данных из S3. В ноутбуке выберите **Run → Run All Cells**. Предыдущие ноутбуки запускать не нужно.
+
+```sh
+python -m pip install -r requirements/bootstrap.txt
+jupyter lab notebooks/04_bootstrap.ipynb
+```
+
 ## S3 для ноутбуков и Docker
 
 Скопируйте [.env.example](.env.example) в `.env` и заполните `AWS_ACCESS_KEY_ID` и `AWS_SECRET_ACCESS_KEY`. Путь к данным уже задан в шаблоне — `s3://mlops26-course-bucket/prepared/listings.csv`.
